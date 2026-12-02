@@ -19,8 +19,22 @@ from typing import Any
 
 import httpx
 
-from crew_auth.constants import ACTIVE_JTI_CACHE_TTL_SECONDS, ACTIVE_JTI_URL, HTTP_TIMEOUT_SECONDS
+from crew_auth.constants import ACTIVE_JTI_CACHE_TTL_SECONDS as ACTIVE_JTI_CACHE_TTL_SECONDS
+from crew_auth.constants import ACTIVE_JTI_URL as ACTIVE_JTI_URL
+from crew_auth.constants import HTTP_TIMEOUT_SECONDS
 from crew_auth.exceptions import TrustStoreUnavailableError
+
+__all__ = [
+    "ACTIVE_JTI_CACHE_TTL_SECONDS",
+    "ACTIVE_JTI_URL",
+    "ActiveJtiCache",
+    "_active_jti",
+    "_fetch_active_jti",
+    "_fetched_at",
+    "_reset_cache_for_tests",
+    "get_active_jti",
+    "module_cache",
+]
 
 logger = logging.getLogger(__name__)
 
