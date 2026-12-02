@@ -21,11 +21,11 @@ permissions:
 
 jobs:
   python:
-    uses: datacrew-space/ci-workflows/.github/workflows/python-ci.yml@6d2642bcce4a33b3364f8f539cf94b674726b4c2
+    uses: datacrew-space/ci-workflows/.github/workflows/python-ci.yml@2e0b703b3d288b8581bcaea45fafd8a28b666581
     with:
       runs-on: '"ubuntu-latest"'
       python-version: "3.13"
-      tooling-ref: 6d2642bcce4a33b3364f8f539cf94b674726b4c2
+      tooling-ref: 2e0b703b3d288b8581bcaea45fafd8a28b666581
       pytest-args: tests/ -q --tb=short
       # Local-only hooks. commit-identity checks the identity git would commit as, which a CI runner
       # does not have. docs-python-imports imports crew_auth, whose dependencies the lint job does not
