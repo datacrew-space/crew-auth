@@ -19,8 +19,23 @@ import httpx
 from jwt.algorithms import RSAAlgorithm
 from jwt.exceptions import InvalidKeyError
 
-from crew_auth.constants import HTTP_TIMEOUT_SECONDS, JWKS_CACHE_TTL_SECONDS, JWKS_URL
+from crew_auth.constants import HTTP_TIMEOUT_SECONDS
+from crew_auth.constants import JWKS_CACHE_TTL_SECONDS as JWKS_CACHE_TTL_SECONDS
+from crew_auth.constants import JWKS_URL as JWKS_URL
 from crew_auth.exceptions import TrustStoreUnavailableError
+
+__all__ = [
+    "JWKS_CACHE_TTL_SECONDS",
+    "JWKS_URL",
+    "JwksCache",
+    "_doc",
+    "_fetch_jwks",
+    "_fetched_at",
+    "_reset_cache_for_tests",
+    "get_jwks",
+    "key_for_kid",
+    "module_cache",
+]
 
 logger = logging.getLogger(__name__)
 

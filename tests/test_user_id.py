@@ -221,3 +221,12 @@ def test_fullwidth_equivalent_of_the_email_claim_counts_as_the_email(dc):
     v = Verifier([dc.config(allow_email_subject=False)])
     with pytest.raises(TokenInvalidError):
         v.verify(dc.access_token(sub="ＵＳＥＲ", email="user"))
+
+
+@pytest.mark.unit
+def test_fullwidth_email_claim_is_normalised_before_the_comparison(dc):
+    # Only the email side is fullwidth: sub "user" equals NFKC("ＵＳＥＲ") ignoring case.
+    v = Verifier([dc.config(allow_email_subject=False)])
+    with pytest.raises(TokenInvalidError) as exc:
+        v.verify(dc.access_token(sub="user", email="ＵＳＥＲ"))
+    assert exc.value.reason == "missing_user_id"

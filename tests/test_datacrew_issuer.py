@@ -7,6 +7,7 @@ per-URL documents; the real Verifier, caches and claim checks run. No network.
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from importlib.metadata import version
@@ -165,5 +166,8 @@ def test_helper_is_exported_and_readme_shows_it():
 
 
 @pytest.mark.unit
-def test_version_is_the_next_minor():
-    assert version("crew-auth") == "0.4.0"
+def test_installed_version_matches_pyproject():
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    declared = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    assert declared is not None
+    assert version("crew-auth") == declared.group(1)

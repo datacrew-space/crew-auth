@@ -4,16 +4,20 @@
 # Runner: GitHub-hosted only. Pull requests from forks run code the maintainers have not reviewed, so
 # this repository never uses a self-hosted runner and has no runner variable. No secrets are used.
 # Do not add `pull_request_target`: it would give fork code a token.
+# There is no publish workflow in this repository; release.yml only tags and creates a GitHub release.
+# pr-title.yml is a separate workflow: it runs on pull requests only, so it is not part of `ci-ok`.
 name: CI
 
 on:
+  # No `branches` filter on pull_request: a stacked PR (whose base is another PR branch) must also get
+  # `ci-ok`, or a required check that never reports blocks it.
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -32,27 +36,31 @@ jobs:
       # install; run it with `uv run pre-commit run docs-python-imports --all-files`.
       skip-hooks: commit-identity,docs-python-imports
 
-  # The single required status check. `if: always()` so it runs even when a needed job did not, and
-  # only `success` passes: failure, cancelled and skipped all fail it.
+  # The single required status check. It lives in the caller, so the check name stays `ci-ok`.
+  # `if: always()` runs it even when a needed job failed, where a skipped gate would count as a pass
+  # for branch protection. `failure` and `cancelled` fail it; a job skipped on purpose does not. There
+  # is no hand-kept list: it reads every job in `needs`.
   ci-ok:
     name: ci-ok
-    needs: [python]
+    needs:
+      - python
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fail unless every needed job succeeded
+      - name: Fail if any needed job failed or was cancelled
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         env:
-          RESULTS: |
-            python=${{ needs.python.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          failed=""
-          while IFS='=' read -r job result; do
-            [ -n "$job" ] || continue
-            case "$result" in success) ;; *) failed="$failed $job($result)" ;; esac
-          done <<<"$RESULTS"
-          if [ -n "$failed" ]; then
-            echo "::error::Not green:${failed}"
-            exit 1
-          fi
-          echo "All needed jobs passed."
+          echo "::error::A needed job did not pass. Results: $NEEDS"
+          exit 1
+      # `python` is never skipped on purpose here (no skip-paths), so a skip means something upstream
+      # went wrong. Any job added to `needs` that may be skipped on purpose gets no such step.
+      - name: Fail unless the python job succeeded
+        if: ${{ needs.python.result != 'success' }}
+        env:
+          RESULT: ${{ needs.python.result }}
+        run: |
+          echo "::error::python job result was ${RESULT}, expected success."
+          exit 1

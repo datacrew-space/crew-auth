@@ -72,9 +72,23 @@ repos:
       - id: docs-internal-refs
         files: '\.md$'
         args: [--patterns, .docs-internal-patterns.txt]
+      # Public docs must not link to a tracker readers cannot open. --bare-refs also refuses a bare
+      # #N. CHANGELOG.md is written by release-please, which links each entry as [#N](url), so it is
+      # skipped. Private repository names are not listed here, because this file is public.
+      - id: docs-private-links
+        files: '\.md$'
+        exclude: '^CHANGELOG\.md$'
+        args: [--bare-refs]
       - id: docs-python-imports
         files: '\.md$'
         args: [--package, crew_auth, --path, src]
+  # Conventional Commits for every commit message (runs at the commit-msg stage). The types are the
+  # default of the shared pr-title.yml check, so a commit and a PR title accept the same set.
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        args: [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test]
   # Secret scanner, same gitleaks version the ci-workflows guards config uses. It checks staged changes only,
   # on a developer machine; in CI (--all-files, nothing staged) it scans nothing. detect-secrets is the all-files CI scan.
   - repo: https://github.com/gitleaks/gitleaks

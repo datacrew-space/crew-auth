@@ -1,0 +1,22 @@
+# Checks that a pull request title follows Conventional Commits, so squash-merge subjects share one
+# style and release-please can read them. It is a separate workflow from ci.yml and runs on pull
+# requests only, so it is not in the `ci-ok` needs list (`needs` only names jobs of the same file) and
+# cannot turn a push run red. Owner step: add its check, `title / title`, as a required status check.
+# The allowed types are the shared default and match the commit-msg hook in .pre-commit-config.yaml.
+name: PR title
+
+on:
+  pull_request:
+    # `edited` reruns the check when the title is fixed, without a new push.
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  title:
+    uses: datacrew-space/ci-workflows/.github/workflows/pr-title.yml@2e0b703b3d288b8581bcaea45fafd8a28b666581
+    # GitHub-hosted runner (the shared default); no repository variable can move it.

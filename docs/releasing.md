@@ -1,0 +1,57 @@
+# Releasing
+
+Releases use [release-please](https://github.com/googleapis/release-please) through the shared
+workflow of `datacrew-space/ci-workflows` (its `docs/release.md` explains the details). A release is a
+git tag and a GitHub release. Nothing is published to a package index from this repository.
+
+## How a release happens
+
+1. Pull requests are squash-merged to `main` with a Conventional Commits title.
+2. `.github/workflows/release.yml` runs on that push. It opens or updates one release PR that bumps the
+   version and writes `CHANGELOG.md`.
+3. Merging the release PR creates the tag (`vX.Y.Z`) and the GitHub release.
+
+`fix:` bumps the patch version and `feat:` the minor version. Before 1.0 a breaking change (`feat!:`)
+bumps the minor version too (`bump-minor-pre-major`). `docs`, `chore`, `ci`, `test`, `style` and
+`refactor` commits alone open no release PR.
+
+## One version in three places
+
+The release PR changes these together, and `tests/test_release_config.py` fails when they disagree:
+
+| File | Holds |
+|---|---|
+| `.release-please-manifest.json` | the last released version |
+| `pyproject.toml` | the package version |
+| `uv.lock` | the package's own entry, so `uv lock --check` still passes on the release PR |
+
+## The first release, 0.4.0
+
+The manifest says `0.4.0`, which tells release-please that 0.4.0 is already released. No tag exists yet,
+so the owner creates it once, after the pull request that holds this version is merged to `main`:
+
+```bash
+git tag v0.4.0 <sha of that commit on main>
+git push origin v0.4.0
+gh release create v0.4.0 --title v0.4.0 --notes-file CHANGELOG.md --verify-tag
+```
+
+From then on release-please bumps from it: the next `fix:` proposes 0.4.1 and the next `feat:` 0.5.0.
+This follows the "repository that already releases" case of the shared docs. It has not been rehearsed
+here; if the first release PR lists the whole history, add `"bootstrap-sha": "<sha of the v0.4.0 commit>"`
+to `release-please-config.json` and remove it again after that release PR merges.
+
+## What only the owner can set
+
+- Repository variable `CI_RUNS_ON`: a JSON runner label such as `["self-hosted","linux"]`. The shared
+  release workflow has no GitHub-hosted fallback, so while the variable is unset the `release` job is
+  skipped (not failed) and no release PR appears. The workflow never runs on pull requests, so fork
+  code does not reach that runner.
+- Repository secret `RELEASE_PLEASE_TOKEN`: a fine-grained token limited to this repository with
+  contents, pull requests and issues set to read and write. Without it the release PR is opened with
+  the default token and starts no checks; close and reopen it to start them. Never merge past missing
+  checks.
+- Settings, Actions, General: allow GitHub Actions to create and approve pull requests.
+- Branch protection: require `ci-ok` and `title / title`.
+
+An agent never sets a secret, a variable or a repository setting.
