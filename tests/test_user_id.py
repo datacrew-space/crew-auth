@@ -161,3 +161,63 @@ def test_credential_on_an_entry_without_allow_email_subject_ignores_the_claim_an
     assert (cred.user_id, cred.user_id_immutable) == ("agent@example.com", False)
     labelled = v.verify(other.credential(jti="j1", extra={"sub": "agent-7", "email": "a@example.com"}))
     assert labelled.user_id_immutable is False
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("bad", [["a"], 42, {"a": 1}, True, "   "])
+@pytest.mark.parametrize("field", ["sub", "email"])
+def test_credential_with_a_non_string_or_blank_sub_or_email_is_refused_not_crashed(dc, field, bad):
+    with pytest.raises(TokenInvalidError):
+        _verifier(dc).verify(dc.credential(jti="j1", extra={field: bad}))
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("bad", [["a"], 42, {"a": 1}, True, "   "])
+@pytest.mark.parametrize("allow_email_subject", [True, False])
+def test_access_token_with_a_non_string_or_blank_email_is_refused_not_crashed(dc, bad, allow_email_subject):
+    v = Verifier([dc.config(allow_email_subject=allow_email_subject, user_id_claim=True)])
+    with pytest.raises(TokenInvalidError):
+        v.verify(dc.access_token(sub=UID, email=None, extra={"email": bad}))
+
+
+@pytest.mark.unit
+def test_ordinary_credential_and_access_token_are_still_accepted(dc):
+    v = Verifier([dc.config(allow_email_subject=False, user_id_claim=True)])
+    assert v.verify(dc.credential(jti="j1")).email == "agent@example.com"
+    assert v.verify(dc.access_token(sub=UID, email="u@example.com")).user_id == UID
+
+
+@pytest.mark.unit
+def test_fullwidth_at_sub_is_treated_as_an_email_when_the_claim_is_present(dc):
+    # NFKC maps U+FF20 to "@": this sub is an email, so the claim is the id.
+    sub = "u＠example.com"
+    v = _verifier(dc)
+    for token in (
+        dc.access_token(sub=sub, email="u@example.com", extra={"user_id": UID}),
+        dc.credential(jti="j1", extra={"sub": sub, "user_id": UID}),
+    ):
+        claims = v.verify(token)
+        assert claims.user_id == UID
+        assert claims.user_id_immutable is True
+
+
+@pytest.mark.unit
+def test_fullwidth_at_sub_is_never_reported_immutable_without_the_claim(dc):
+    sub = "u＠example.com"
+    claims = _verifier(dc).verify(dc.access_token(sub=sub, email="u@example.com"))
+    assert claims.user_id_immutable is False
+
+
+@pytest.mark.unit
+def test_fullwidth_at_sub_is_refused_where_an_email_sub_is_not_allowed(dc):
+    v = Verifier([dc.config(allow_email_subject=False)])
+    with pytest.raises(TokenInvalidError) as exc:
+        v.verify(dc.access_token(sub="u＠example.com", email="x@example.com"))
+    assert exc.value.reason == "missing_user_id"
+
+
+@pytest.mark.unit
+def test_fullwidth_equivalent_of_the_email_claim_counts_as_the_email(dc):
+    v = Verifier([dc.config(allow_email_subject=False)])
+    with pytest.raises(TokenInvalidError):
+        v.verify(dc.access_token(sub="ＵＳＥＲ", email="user"))

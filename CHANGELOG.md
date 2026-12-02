@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A non-string or blank `sub` or `email` claim is refused with `TokenInvalidError` (reason `invalid_claim`) instead of raising a bare error.
+- An email-shaped `sub` is recognised after NFKC normalisation, so a fullwidth `@` (U+FF20) counts as an email.
+
 ## 0.4.0
 
 First release under the name `crew-auth` (import `crew_auth`), cut from the 0.4.0 source of the

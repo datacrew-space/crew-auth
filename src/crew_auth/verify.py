@@ -325,8 +325,10 @@ class Verifier:
                 reason="revoked_jti",
             )
 
-        email = claims.get("email") or claims.get("sub")
-        sub = claims.get("sub") or claims.get("email")
+        email_claim = _optional_text_claim(claims, "email")
+        sub_claim = _optional_text_claim(claims, "sub")
+        email = email_claim or sub_claim
+        sub = sub_claim or email_claim
         if not email:
             raise TokenInvalidError("dc_ token missing email/sub claim", reason="missing_email")
 
@@ -408,7 +410,7 @@ class Verifier:
         _require_scopes(scope, required_scope)
 
         sub = claims.get("sub")
-        email_claim = claims.get("email")
+        email_claim = _optional_text_claim(claims, "email")
         _immutable_user_id(sub, email_claim, allow_email_subject=runtime.config.allow_email_subject)
         user_id, immutable = _resolve_user_id(runtime.config, claims, sub, email_claim, credential=False)
         if runtime.config.allow_email_subject:
@@ -434,8 +436,22 @@ class Verifier:
         )
 
 
+def _optional_text_claim(claims: dict[str, Any], name: str) -> str | None:
+    """Return a string claim, ``None`` when absent/null/empty; refuse any other type or blank text."""
+    value = claims.get(name)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise TokenInvalidError(f"{name} claim must be a non-blank string", reason="invalid_claim")
+    return value
+
+
 def _looks_like_email(value: str, email: Any) -> bool:
-    return "@" in value or (isinstance(email, str) and value.casefold() == email.casefold())
+    """True when ``value`` is an email address, or equals ``email``, after NFKC (so U+FF20 counts as ``@``)."""
+    value = unicodedata.normalize("NFKC", value)
+    if "@" in value:
+        return True
+    return isinstance(email, str) and value.casefold() == unicodedata.normalize("NFKC", email).casefold()
 
 
 def _resolve_user_id(
@@ -463,7 +479,7 @@ def _resolve_user_id(
                 not isinstance(claim, str)
                 or not claim.strip()
                 or claim != claim.strip()
-                or _looks_like_email(unicodedata.normalize("NFKC", claim), email)
+                or _looks_like_email(claim, email)
             ):
                 raise TokenInvalidError("user_id claim is not a valid immutable id", reason="invalid_user_id")
             if claim != sub and not _looks_like_email(sub, email):
@@ -478,12 +494,10 @@ def _resolve_user_id(
 def _immutable_user_id(sub: Any, email: Any, *, allow_email_subject: bool) -> str:
     if not isinstance(sub, str) or not sub.strip():
         raise TokenInvalidError("access token has no user id", reason="missing_user_id")
-    if not allow_email_subject:
-        looks_like_email = "@" in sub or (isinstance(email, str) and sub.casefold() == email.casefold())
-        if looks_like_email:
-            raise TokenInvalidError(
-                "access token sub is an email address, not an immutable user id", reason="missing_user_id"
-            )
+    if not allow_email_subject and _looks_like_email(sub, email):
+        raise TokenInvalidError(
+            "access token sub is an email address, not an immutable user id", reason="missing_user_id"
+        )
     return sub
 
 
