@@ -1,0 +1,41 @@
+# Release by release-please: Conventional Commits on main decide the next version, a standing release
+# PR carries the bump and the changelog, and merging it creates the tag and the GitHub release.
+# That is all it does. There is no publish or deploy job in this repository; do not add one without
+# asking. See docs/releasing.md.
+#
+# Runner: this workflow runs only on pushes to main and manual runs, never on pull requests, so no
+# fork code reaches it, and it may use the runner from the repository variable CI_RUNS_ON (the shared
+# release workflow has no GitHub-hosted fallback). While that variable is unset the job is SKIPPED, not
+# red: the `if:` below keeps a push to main from failing before the owner has set it up.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  # Manual run, for example to refresh the release PR.
+  workflow_dispatch:
+
+# One release run at a time, and a run in progress is never cancelled (that could leave a tag
+# without its release).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    if: ${{ vars.CI_RUNS_ON != '' }}
+    uses: datacrew-space/ci-workflows/.github/workflows/release.yml@2e0b703b3d288b8581bcaea45fafd8a28b666581
+    # What release-please needs: the tag and release (contents), the release PR (pull-requests) and
+    # its labels (issues). A job of a called workflow cannot hold more than the caller grants.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    with:
+      runs-on: ${{ vars.CI_RUNS_ON }}
+    secrets:
+      # Optional. A fine-grained token makes the release PR start the required checks. Unset, the
+      # release PR is opened but runs no checks; see docs/releasing.md.
+      token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
