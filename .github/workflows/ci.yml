@@ -1,0 +1,52 @@
+# Pull request and main CI. Lint and tests come from the shared reusable workflow in
+# datacrew-space/ci-workflows, pinned to one reviewed commit SHA (`uses:` and `tooling-ref` must match).
+#
+# Runner: GitHub-hosted only. Pull requests from forks run code the maintainers have not reviewed, so
+# this repository never uses a self-hosted runner and has no runner variable. No secrets are used.
+# Do not add `pull_request_target`: it would give fork code a token.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    uses: datacrew-space/ci-workflows/.github/workflows/python-ci.yml@6d2642bcce4a33b3364f8f539cf94b674726b4c2
+    with:
+      runs-on: '"ubuntu-latest"'
+      python-version: "3.13"
+      tooling-ref: 6d2642bcce4a33b3364f8f539cf94b674726b4c2
+      pytest-args: tests/ -q --tb=short
+
+  # The single required status check. `if: always()` so a skipped gate never counts as a pass.
+  ci-ok:
+    name: ci-ok
+    needs: [python]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any needed job failed or was cancelled
+        env:
+          RESULTS: |
+            python=${{ needs.python.result }}
+        run: |
+          failed=""
+          while IFS='=' read -r job result; do
+            case "$result" in failure|cancelled) failed="$failed $job($result)" ;; esac
+          done <<<"$RESULTS"
+          if [ -n "$failed" ]; then
+            echo "::error::Not green:${failed}"
+            exit 1
+          fi
+          echo "All needed jobs passed."

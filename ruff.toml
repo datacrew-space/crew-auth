@@ -1,0 +1,25 @@
+# Repository ruff rules. Ruff discovers this file; it extends the shared base copy.
+# Never write `select =` here: it would replace the base rule set. Add rules with `extend-select`.
+extend = "ruff-base.toml"
+
+[lint]
+# Matches the rules this package has always been linted with (F841 is already off in practice).
+ignore = ["F841"]
+
+# Grandfathered violations. This table may only shrink: fix a file, then delete its line.
+#
+# jwks.py and active_jti.py log through stdlib `logging` (TID251) and catch `Exception` in one place
+# each (BLE001), for a written reason:
+#   - logging: the library emits through a module-level named logger (`logging.getLogger(__name__)`)
+#     and installs no handler, which is the stdlib convention for libraries. Adding a logging
+#     dependency to every consumer of a small auth library is not justified yet.
+#   - BLE001: the module-level names `_fetch_jwks` and `_fetch_active_jti` are a documented supported
+#     seam that consumers monkeypatch; a patched fetcher may raise anything, and the failure is
+#     treated as a failed refresh and re-raised with the original as cause.
+# Lift when: the organisation's logging package is public under an unambiguous name and the maintainers decide
+# the library should depend on it.
+[lint.extend-per-file-ignores]
+"src/crew_auth/jwks.py" = ["TID251", "BLE001"]
+"src/crew_auth/active_jti.py" = ["TID251", "BLE001"]
+# Tests import `logging` to assert on the library's stdlib logger output (caplog levels).
+"tests/*.py" = ["TID251"]
