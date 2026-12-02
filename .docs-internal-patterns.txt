@@ -1,0 +1,4 @@
+# Structural patterns for docs-internal-refs: one Python regular expression per line.
+# Keep private names out of this file (it is public); the private-terms denylist covers those.
+ADR-\d+
+\.agents/

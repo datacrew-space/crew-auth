@@ -67,7 +67,20 @@ repos:
     hooks:
       - id: private-terms
       - id: private-terms-message
+      - id: commit-identity
       - id: gitattributes-lf
+      - id: docs-internal-refs
+        files: '\.md$'
+        args: [--patterns, .docs-internal-patterns.txt]
+      - id: docs-python-imports
+        files: '\.md$'
+        args: [--package, crew_auth, --path, src]
+  # Secret scanner, same gitleaks version the ci-workflows guards config uses. It checks staged changes only,
+  # on a developer machine; in CI (--all-files, nothing staged) it scans nothing. detect-secrets is the all-files CI scan.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
   - repo: local
     hooks:
       - id: block-env-files
