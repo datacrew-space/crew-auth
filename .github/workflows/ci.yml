@@ -27,6 +27,10 @@ jobs:
       python-version: "3.13"
       tooling-ref: 6d2642bcce4a33b3364f8f539cf94b674726b4c2
       pytest-args: tests/ -q --tb=short
+      # Local-only hooks. commit-identity checks the identity git would commit as, which a CI runner
+      # does not have. docs-python-imports imports crew_auth, whose dependencies the lint job does not
+      # install; run it with `uv run pre-commit run docs-python-imports --all-files`.
+      skip-hooks: commit-identity,docs-python-imports
 
   # The single required status check. `if: always()` so it runs even when a needed job did not, and
   # only `success` passes: failure, cancelled and skipped all fail it.
