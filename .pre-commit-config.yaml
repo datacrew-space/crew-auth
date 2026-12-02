@@ -67,7 +67,19 @@ repos:
     hooks:
       - id: private-terms
       - id: private-terms-message
+      - id: commit-identity
       - id: gitattributes-lf
+      - id: docs-internal-refs
+        files: '\.md$'
+        args: [--patterns, .docs-internal-patterns.txt]
+      - id: docs-python-imports
+        files: '\.md$'
+        args: [--package, crew_auth, --path, src]
+  # Secret scanner, the same gitleaks version the ci-workflows guards config uses. It scans staged changes.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
   - repo: local
     hooks:
       - id: block-env-files
