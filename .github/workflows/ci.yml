@@ -28,7 +28,8 @@ jobs:
       tooling-ref: 6d2642bcce4a33b3364f8f539cf94b674726b4c2
       pytest-args: tests/ -q --tb=short
 
-  # The single required status check. `if: always()` so a skipped gate never counts as a pass.
+  # The single required status check. `if: always()` so it runs even when a needed job did not, and
+  # only `success` passes: failure, cancelled and skipped all fail it.
   ci-ok:
     name: ci-ok
     needs: [python]
@@ -36,14 +37,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fail if any needed job failed or was cancelled
+      - name: Fail unless every needed job succeeded
         env:
           RESULTS: |
             python=${{ needs.python.result }}
         run: |
           failed=""
           while IFS='=' read -r job result; do
-            case "$result" in failure|cancelled) failed="$failed $job($result)" ;; esac
+            [ -n "$job" ] || continue
+            case "$result" in success) ;; *) failed="$failed $job($result)" ;; esac
           done <<<"$RESULTS"
           if [ -n "$failed" ]; then
             echo "::error::Not green:${failed}"
