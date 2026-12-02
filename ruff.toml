@@ -8,18 +8,18 @@ ignore = ["F841"]
 
 # Grandfathered violations. This table may only shrink: fix a file, then delete its line.
 #
-# jwks.py and active_jti.py log through stdlib `logging` (TID251) and catch `Exception` in one place
-# each (BLE001), for a written reason:
+# jwks.py and active_jti.py log through stdlib `logging` (TID251), for a written reason:
 #   - logging: the library emits through a module-level named logger (`logging.getLogger(__name__)`)
 #     and installs no handler, which is the stdlib convention for libraries. Adding a logging
 #     dependency to every consumer of a small auth library is not justified yet.
-#   - BLE001: the module-level names `_fetch_jwks` and `_fetch_active_jti` are a documented supported
-#     seam that consumers monkeypatch; a patched fetcher may raise anything, and the failure is
-#     treated as a failed refresh and re-raised with the original as cause.
+# The one `except Exception` in each file (the module-level fetcher seam) is not grandfathered: it
+# re-raises with the original as cause, which BLE001 allows, and it is deliberate. Consumers patch
+# `_fetch_jwks` / `_fetch_active_jti` and any exception they raise must still fail closed (see
+# tests/test_fetch_failure_types.py).
 # Lift when: the organisation's logging package is public under an unambiguous name and the maintainers decide
 # the library should depend on it.
 [lint.extend-per-file-ignores]
-"src/crew_auth/jwks.py" = ["TID251", "BLE001"]
-"src/crew_auth/active_jti.py" = ["TID251", "BLE001"]
+"src/crew_auth/jwks.py" = ["TID251"]
+"src/crew_auth/active_jti.py" = ["TID251"]
 # Tests import `logging` to assert on the library's stdlib logger output (caplog levels).
 "tests/*.py" = ["TID251"]
