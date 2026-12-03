@@ -19,12 +19,14 @@ Issues = "https://github.com/datacrew-space/crew-auth/issues"
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
+    "pyyaml>=6.0",
     "ruff>=0.17.4",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",
+    "pyyaml>=6.0",
     "ruff>=0.17.4",
 ]
 

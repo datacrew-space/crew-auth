@@ -47,7 +47,8 @@ uvx pre-commit run --all-files
 ## Releases
 
 Release-please opens a release PR from Conventional Commits on `main`; merging it tags and creates a
-GitHub release. Pushing the tag also runs `release-wheel.yml`, which publishes the wheel to the gated private package index (owner ruling, 2026-12-03). See [docs/releasing.md](docs/releasing.md). Commit and PR
+GitHub release. Pushing the tag also runs `release-wheel.yml`, which publishes the wheel to the gated
+private package index (owner ruling, 2026-12-03). See [docs/releasing.md](docs/releasing.md). Commit and PR
 titles use `feat`, `fix`, `docs`, `chore`, `ci`, `test`, `refactor`, `perf`, `build`, `style` or
 `revert`; a hook checks commits and `pr-title.yml` checks the PR title.
 

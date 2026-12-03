@@ -5,7 +5,9 @@
 # Object key: private/crew-auth/<wheel filename>. The route handler serves /packages/private/<pkg>/ only to
 # a `dc_` token whose subject holds the `packages-private` entitlement (or a site admin); anonymous is 401.
 # Consumers install with:
-#   uv pip install crew-auth --index-url https://__token__:<dc_token>@datacrew.space/packages/private/
+#   uv pip install crew-auth --index "https://__token__:${DC_TOKEN}@datacrew.space/packages/private/"
+# (--index, not --index-url: the private index has no PyPI proxy, so dependencies must still resolve from
+# PyPI. Never --extra-index-url: dependency confusion.)
 #
 # Required Actions secrets (Settings -> Secrets -> Actions; a human adds them, this workflow never sets them):
 #   PACKAGES_R2_ACCOUNT_ID, PACKAGES_R2_ACCESS_KEY_ID, PACKAGES_R2_SECRET_ACCESS_KEY
@@ -13,7 +15,7 @@
 #   documents the blast-radius caveat of sharing that token).
 #
 # Published versions are immutable (If-None-Match): re-running this job for the same tag rebuilds identical
-# bytes (SOURCE_DATE_EPOCH) and is a no-op; different bytes under the same filename fail. Bump the version.
+# bytes (SOURCE_DATE_EPOCH, best effort) and is a no-op; different bytes under the same filename fail. Bump the version.
 # .github/scripts/ holds vendored copies of datacrew-site's r2-publish.sh and scan-artifact-secrets.py:
 # change those there first.
 #
@@ -31,7 +33,8 @@ permissions:
 
 jobs:
     # Picks the runner: self-hosted (vars.CI_RUNS_ON) only for trusted accounts on this private repo, else
-    # GitHub-hosted. See ci-workflows docs/select-runner.md. It is the only place CI_RUNS_ON is read.
+    # GitHub-hosted. See ci-workflows docs/select-runner.md. In this workflow it is the only place CI_RUNS_ON is read
+    # (release.yml reads it for the release-please job).
     runner:
         uses: datacrew-space/ci-workflows/.github/workflows/select-runner.yml@da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
         permissions:
@@ -48,10 +51,10 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
             - name: Set up Python
-              uses: actions/setup-python@v5
+              uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
               with:
                   python-version: "3.13"
 
@@ -62,8 +65,9 @@ jobs:
               run: pytest tests -q
 
             - name: Build wheel
-              # Reproducible: pin the wheel's zip timestamps to the tagged commit, so a retried job
-              # rebuilds identical bytes and the publish step sees "already published", not a conflict.
+              # Pin the wheel's zip timestamps to the tagged commit so a retried job usually rebuilds the same
+              # bytes. build and hatchling are unpinned, so this is best effort, not a guarantee; if a tool
+              # upgrade changes the bytes, the publish step reports a conflict and the version must be bumped.
               run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel
 
             - name: Inspect wheel
@@ -90,6 +94,18 @@ jobs:
             - name: Scan wheel for credentials
               run: python3 .github/scripts/scan-artifact-secrets.py "${{ steps.wheel.outputs.path }}"
 
+            - name: Verify the private index is gated (before publish)
+              # No token is available to CI, so this checks the negative half of the acceptance: an
+              # anonymous request to the private index must be refused. The authenticated half (uv pip
+              # install with a dc_ token) is a manual check; see the PR description.
+              run: |
+                  code=$(curl -s -o /dev/null -w '%{http_code}' "https://datacrew.space/packages/private/crew-auth")
+                  echo "anonymous GET /packages/private/crew-auth -> HTTP ${code}"
+                  if [ "$code" != "401" ]; then
+                      echo "::error::expected 401 for an anonymous request to the private index, got ${code}"
+                      exit 1
+                  fi
+
             - name: Publish to R2 (private/crew-auth/)
               env:
                   R2_ACCOUNT_ID: ${{ secrets.PACKAGES_R2_ACCOUNT_ID }}
@@ -101,7 +117,7 @@ jobs:
                   .github/scripts/r2-publish.sh "private/crew-auth/${WHEEL_NAME}" "$WHEEL_PATH" \
                       --source "${GITHUB_REPOSITORY}@${GITHUB_REF_NAME} ${GITHUB_SHA}"
 
-            - name: Verify the private index is gated
+            - name: Verify the private index is gated (after publish)
               # No token is available to CI, so this checks the negative half of the acceptance: an
               # anonymous request to the private index must be refused. The authenticated half (uv pip
               # install with a dc_ token) is a manual check; see the PR description.

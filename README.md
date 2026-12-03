@@ -17,11 +17,13 @@ subject holds the `packages-private` entitlement (or a site admin). Keep the tok
 in a committed file.
 
 ```
-uv pip install crew-auth --index-url "https://__token__:${DC_TOKEN}@datacrew.space/packages/private/"
+uv pip install crew-auth --index "https://__token__:${DC_TOKEN}@datacrew.space/packages/private/"
 ```
 
-or with uv in `pyproject.toml` (an explicit index serves this package only; credentials come from
-`UV_INDEX_DATACREW_PRIVATE_USERNAME` / `UV_INDEX_DATACREW_PRIVATE_PASSWORD`):
+`--index` (not `--index-url`) keeps PyPI for dependencies, because the private index does not proxy it. Do not
+use `--extra-index-url`: it invites dependency confusion.
+
+or with uv in `pyproject.toml` (an explicit index serves this package only):
 
 ```toml
 [[tool.uv.index]]
@@ -32,6 +34,9 @@ explicit = true
 [tool.uv.sources]
 crew-auth = { index = "datacrew-private" }
 ```
+
+Credentials for that index: `UV_INDEX_DATACREW_PRIVATE_USERNAME=__token__` and
+`UV_INDEX_DATACREW_PRIVATE_PASSWORD` set to the `dc_` token (it needs the `packages-private` entitlement).
 
 This package replaces `dc-auth` (import `dc_auth`, now retired). Change the import to `crew_auth`. Wire formats
 (issuer, token prefix, JWKS and manifest URLs, claim names) are unchanged, so

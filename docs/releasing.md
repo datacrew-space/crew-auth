@@ -2,7 +2,7 @@
 
 Releases use [release-please](https://github.com/googleapis/release-please) through the shared
 workflow of `datacrew-space/ci-workflows` (its `docs/release.md` explains the details). A release is a
-git tag and a GitHub release. Pushing the tag also runs `.github/workflows/release-wheel.yml`, which builds
+git tag and a GitHub release. Pushing a `v*.*.*` tag, whether release-please made it or a person pushed it, runs `.github/workflows/release-wheel.yml`, which builds
 the wheel and publishes it to the gated private index (`private/crew-auth/` in the `datacrew-packages` R2
 bucket, served at `https://datacrew.space/packages/private/crew-auth/`). Downloading a build needs a `dc_`
 token with the `packages-private` entitlement. The source repository may be public; the build is not
@@ -13,7 +13,9 @@ anonymous.
 1. Pull requests are squash-merged to `main` with a Conventional Commits title.
 2. `.github/workflows/release.yml` runs on that push. It opens or updates one release PR that bumps the
    version and writes `CHANGELOG.md`.
-3. Merging the release PR creates the tag (`vX.Y.Z`) and the GitHub release.
+3. Merging the release PR creates the tag (`vX.Y.Z`) and the GitHub release. Publishing starts only if
+   the tag was made with `RELEASE_PLEASE_TOKEN` (see below): a tag created with the default `GITHUB_TOKEN`
+   starts no other workflow, so `release-wheel.yml` would not run.
 
 `fix:` bumps the patch version and `feat:` the minor version. Before 1.0 a breaking change (`feat!:`)
 bumps the minor version too (`bump-minor-pre-major`). `docs`, `chore`, `ci`, `test`, `style` and
@@ -54,10 +56,15 @@ to `release-please-config.json` and remove it again after that release PR merges
 - Repository secrets `PACKAGES_R2_ACCOUNT_ID`, `PACKAGES_R2_ACCESS_KEY_ID` and
   `PACKAGES_R2_SECRET_ACCESS_KEY`: an R2 API token with Object Read and Write on `datacrew-packages`.
   Without them `release-wheel.yml` fails at the publish step.
-- Repository secret `RELEASE_PLEASE_TOKEN`: a fine-grained token limited to this repository with
-  contents, pull requests and issues set to read and write. Without it the release PR is opened with
-  the default token and starts no checks; close and reopen it to start them. Never merge past missing
-  checks.
+- Repository secret `RELEASE_PLEASE_TOKEN` (REQUIRED for automatic publishing): a fine-grained token
+  limited to this repository with contents, pull requests and issues set to read and write. Tags made
+  with the default `GITHUB_TOKEN` start no other workflow, so without it the tag publishes nothing and
+  the release PR starts no checks (close and reopen it to start them; push the tag by hand to publish).
+  Never merge past missing checks. The token's owner must be listed in `trusted-actors` in
+  `release-wheel.yml`, or the job falls back to a GitHub-hosted runner.
+- A tag ruleset restricting who can create `v*.*.*` tags (recommended). Anyone with write access can
+  publish a wheel by pushing such a tag, because the publish secrets are available to the tag run. Restrict
+  the pattern to the owner and the release token.
 - Settings, Actions, General: allow GitHub Actions to create and approve pull requests.
 - Branch protection: require `ci-ok` and `title / title`.
 
