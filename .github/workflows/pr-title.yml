@@ -18,5 +18,5 @@ permissions: {}
 
 jobs:
   title:
-    uses: datacrew-space/ci-workflows/.github/workflows/pr-title.yml@2e0b703b3d288b8581bcaea45fafd8a28b666581
+    uses: datacrew-space/ci-workflows/.github/workflows/pr-title.yml@da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
     # GitHub-hosted runner (the shared default); no repository variable can move it.
