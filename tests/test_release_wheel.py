@@ -30,7 +30,7 @@ def test_workflow_scans_the_wheel_and_checks_the_index_is_gated():
     text = WORKFLOW.read_text(encoding="utf8")
     assert "scan-artifact-secrets.py" in text
     assert "packages/private/crew-auth" in text
-    assert "!= \"401\"" in text
+    assert '!= "401"' in text
 
 
 @pytest.mark.unit

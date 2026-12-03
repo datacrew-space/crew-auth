@@ -12,19 +12,28 @@ from other issuers you configure.
 
 ## Install
 
-Install from source until a release index is announced:
+Builds are served from the gated private index at datacrew.space. Downloading needs a `dc_` token whose
+subject holds the `packages-private` entitlement (or a site admin). Keep the token in the environment, never
+in a committed file.
 
 ```
-pip install "git+https://github.com/datacrew-space/crew-auth"
+uv pip install crew-auth --index-url "https://__token__:${DC_TOKEN}@datacrew.space/packages/private/"
 ```
 
-or with uv:
+or with uv in `pyproject.toml` (an explicit index serves this package only; credentials come from
+`UV_INDEX_DATACREW_PRIVATE_USERNAME` / `UV_INDEX_DATACREW_PRIVATE_PASSWORD`):
 
-```
-uv add "crew-auth @ git+https://github.com/datacrew-space/crew-auth"
+```toml
+[[tool.uv.index]]
+name = "datacrew-private"
+url = "https://datacrew.space/packages/private/"
+explicit = true
+
+[tool.uv.sources]
+crew-auth = { index = "datacrew-private" }
 ```
 
-The distribution was previously published under another name. Wire formats
+This package replaces `dc-auth` (import `dc_auth`, now retired). Change the import to `crew_auth`. Wire formats
 (issuer, token prefix, JWKS and manifest URLs, claim names) are unchanged, so
 tokens verify exactly as before.
 

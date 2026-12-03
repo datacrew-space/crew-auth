@@ -4,7 +4,7 @@
 # Runner: GitHub-hosted only. Pull requests from forks run code the maintainers have not reviewed, so
 # this repository never uses a self-hosted runner and has no runner variable. No secrets are used.
 # Do not add `pull_request_target`: it would give fork code a token.
-# There is no publish workflow in this repository; release.yml only tags and creates a GitHub release.
+# release.yml only tags and creates a GitHub release; release-wheel.yml publishes on that tag.
 # pr-title.yml is a separate workflow: it runs on pull requests only, so it is not part of `ci-ok`.
 name: CI
 

@@ -2,7 +2,11 @@
 
 Releases use [release-please](https://github.com/googleapis/release-please) through the shared
 workflow of `datacrew-space/ci-workflows` (its `docs/release.md` explains the details). A release is a
-git tag and a GitHub release. Nothing is published to a package index from this repository.
+git tag and a GitHub release. Pushing the tag also runs `.github/workflows/release-wheel.yml`, which builds
+the wheel and publishes it to the gated private index (`private/crew-auth/` in the `datacrew-packages` R2
+bucket, served at `https://datacrew.space/packages/private/crew-auth/`). Downloading a build needs a `dc_`
+token with the `packages-private` entitlement. The source repository may be public; the build is not
+anonymous.
 
 ## How a release happens
 
@@ -47,6 +51,9 @@ to `release-please-config.json` and remove it again after that release PR merges
   release workflow has no GitHub-hosted fallback, so while the variable is unset the `release` job is
   skipped (not failed) and no release PR appears. The workflow never runs on pull requests, so fork
   code does not reach that runner.
+- Repository secrets `PACKAGES_R2_ACCOUNT_ID`, `PACKAGES_R2_ACCESS_KEY_ID` and
+  `PACKAGES_R2_SECRET_ACCESS_KEY`: an R2 API token with Object Read and Write on `datacrew-packages`.
+  Without them `release-wheel.yml` fails at the publish step.
 - Repository secret `RELEASE_PLEASE_TOKEN`: a fine-grained token limited to this repository with
   contents, pull requests and issues set to read and write. Without it the release PR is opened with
   the default token and starts no checks; close and reopen it to start them. Never merge past missing

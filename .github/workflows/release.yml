@@ -1,7 +1,7 @@
 # Release by release-please: Conventional Commits on main decide the next version, a standing release
 # PR carries the bump and the changelog, and merging it creates the tag and the GitHub release.
-# That is all it does. There is no publish or deploy job in this repository; do not add one without
-# asking. See docs/releasing.md.
+# That is all it does. Publishing is a separate workflow, release-wheel.yml, run by the tag. See
+# docs/releasing.md.
 #
 # Runner: this workflow runs only on pushes to main and manual runs, never on pull requests, so no
 # fork code reaches it, and it may use the runner from the repository variable CI_RUNS_ON (the shared
