@@ -36,6 +36,8 @@ jobs:
       tooling-ref: 2e0b703b3d288b8581bcaea45fafd8a28b666581
       infisical-domain: ${{ vars.INFISICAL_DOMAIN }}
       infisical-project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+      # Other bots that open pull requests or mark them ready. Never `*`.
+      allowed-bots: ci-implementer,ci-review-orchestrator
       # GitHub-hosted only. This repository takes pull requests from forks, and fork code must never
       # reach a self-hosted runner, so there is no CI_RUNS_ON here (a deviation from app-baseline).
       runs-on: '"ubuntu-latest"'
