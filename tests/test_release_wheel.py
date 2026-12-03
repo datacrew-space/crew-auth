@@ -107,7 +107,7 @@ def test_reads_secret_catches_every_expression_form(expression):
 
 @pytest.mark.unit
 def test_reads_secret_catches_a_secrets_key_and_ignores_lookalikes():
-    assert _reads_secret({"uses": "x/y/.github/workflows/z.yml@abc", "secrets": "inherit"})
+    assert _reads_secret({"uses": "x/y/.github/workflows/z.yml@abc", "secrets": "inherit"})  # pragma: allowlist secret
     assert not _reads_secret({"env": {"A": "${{ github.sha }}", "B": "${{ vars.no_secrets_here }}"}})
 
 
@@ -125,7 +125,7 @@ def test_the_secret_check_rejects_a_workflow_that_leaks_into_another_step(inject
 @pytest.mark.unit
 def test_the_secret_check_rejects_inherited_secrets_on_a_job():
     job = dict(_load()["jobs"]["runner"])
-    job["secrets"] = "inherit"
+    job["secrets"] = "inherit"  # pragma: allowlist secret
     assert _reads_secret(job)
 
 
