@@ -52,23 +52,44 @@ jobs:
         steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  # Full history, so the next step can test whether the tagged commit is on main.
+                  fetch-depth: 0
+
+            - name: Require the tagged commit to be on main
+              # Fails closed, before the build and before any secret is in scope: anyone with write access
+              # can push a v*.*.* tag on any commit, and only commits that reached main are reviewed.
+              # The tag ruleset in docs/releasing.md is the stronger, owner-set control.
+              run: |
+                  git fetch --no-tags origin main:refs/remotes/origin/main
+                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+                      echo "::error::tagged commit ${GITHUB_SHA} is not on main; refusing to publish"
+                      exit 1
+                  fi
 
             - name: Set up Python
               uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
               with:
                   python-version: "3.13"
 
-            - name: Install build and test dependencies
-              run: pip install build -e ".[dev]"
+            - name: Install pinned tools and locked dependencies
+              # Pinned: uv, build and hatchling (exact versions) and every test and runtime dependency
+              # (uv.lock via --frozen). Not pinned: build's own dependencies (packaging, pyproject-hooks) and
+              # the runner image. hatchling is installed here so the build can skip isolation, which would
+              # otherwise fetch the latest hatchling.
+              run: |
+                  pip install uv==0.13.12 build==1.6.1 hatchling==1.33.0
+                  uv sync --frozen
 
             - name: Test
-              run: pytest tests -q
+              run: uv run --no-sync pytest tests -q
 
             - name: Build wheel
               # Pin the wheel's zip timestamps to the tagged commit so a retried job usually rebuilds the same
-              # bytes. build and hatchling are unpinned, so this is best effort, not a guarantee; if a tool
-              # upgrade changes the bytes, the publish step reports a conflict and the version must be bumped.
-              run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel
+              # bytes. The build tools are pinned, but build's own dependencies and the runner image are not,
+              # so this is best effort, not a guarantee; if one changes the bytes, the publish step reports
+              # a conflict and the version must be bumped.
+              run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel --no-isolation
 
             - name: Inspect wheel
               id: wheel
@@ -78,7 +99,11 @@ jobs:
                   SHA256=$(sha256sum "$WHEEL" | cut -d' ' -f1)
                   VERSION="${GITHUB_REF_NAME#v}"
                   # The published filename is permanent: refuse a tag whose version disagrees with pyproject.toml's.
-                  WHEEL_VERSION=$(echo "$WHEEL_NAME" | cut -d- -f2)
+                  if [[ ! "$WHEEL_NAME" =~ ^crew_auth-([0-9][^-]*)-[^-]+-[^-]+-[^-]+\.whl$ ]]; then
+                      echo "::error::unexpected wheel filename ${WHEEL_NAME}"
+                      exit 1
+                  fi
+                  WHEEL_VERSION="${BASH_REMATCH[1]}"
                   if [ "$WHEEL_VERSION" != "$VERSION" ]; then
                       echo "::error::tag ${GITHUB_REF_NAME} but the wheel is ${WHEEL_VERSION}; bump pyproject.toml"
                       exit 1
@@ -95,8 +120,8 @@ jobs:
               run: python3 .github/scripts/scan-artifact-secrets.py "${{ steps.wheel.outputs.path }}"
 
             - name: Verify the private index is gated (before publish)
-              # No token is available to CI, so this checks the negative half of the acceptance: an
-              # anonymous request to the private index must be refused. The authenticated half (uv pip
+              # Fail fast, before any upload: if the private index answers an anonymous request with
+              # anything but 401, publishing into it would expose the wheel. The authenticated half (uv pip
               # install with a dc_ token) is a manual check; see the PR description.
               run: |
                   code=$(curl -s -o /dev/null -w '%{http_code}' "https://datacrew.space/packages/private/crew-auth")
@@ -118,9 +143,8 @@ jobs:
                       --source "${GITHUB_REPOSITORY}@${GITHUB_REF_NAME} ${GITHUB_SHA}"
 
             - name: Verify the private index is gated (after publish)
-              # No token is available to CI, so this checks the negative half of the acceptance: an
-              # anonymous request to the private index must be refused. The authenticated half (uv pip
-              # install with a dc_ token) is a manual check; see the PR description.
+              # After the upload, confirm publishing did not expose the index: an anonymous request must
+              # still be refused (401). No token is available to CI, so this is the negative half only.
               run: |
                   code=$(curl -s -o /dev/null -w '%{http_code}' "https://datacrew.space/packages/private/crew-auth")
                   echo "anonymous GET /packages/private/crew-auth -> HTTP ${code}"

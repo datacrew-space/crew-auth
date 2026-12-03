@@ -2,7 +2,10 @@
 
 Releases use [release-please](https://github.com/googleapis/release-please) through the shared
 workflow of `datacrew-space/ci-workflows` (its `docs/release.md` explains the details). A release is a
-git tag and a GitHub release. Pushing a `v*.*.*` tag, whether release-please made it or a person pushed it, runs `.github/workflows/release-wheel.yml`, which builds
+git tag and a GitHub release. Pushing a `v*.*.*` tag, whether release-please made it or a person pushed
+it, runs `.github/workflows/release-wheel.yml`. Its first step after checkout fails the run unless the
+tagged commit is an ancestor of `origin/main`, so a tag on an unreviewed branch publishes nothing. The
+workflow then builds
 the wheel and publishes it to the gated private index (`private/crew-auth/` in the `datacrew-packages` R2
 bucket, served at `https://datacrew.space/packages/private/crew-auth/`). Downloading a build needs a `dc_`
 token with the `packages-private` entitlement. The source repository may be public; the build is not
@@ -62,9 +65,10 @@ to `release-please-config.json` and remove it again after that release PR merges
   the release PR starts no checks (close and reopen it to start them; push the tag by hand to publish).
   Never merge past missing checks. The token's owner must be listed in `trusted-actors` in
   `release-wheel.yml`, or the job falls back to a GitHub-hosted runner.
-- A tag ruleset restricting who can create `v*.*.*` tags (recommended). Anyone with write access can
-  publish a wheel by pushing such a tag, because the publish secrets are available to the tag run. Restrict
-  the pattern to the owner and the release token.
+- A tag ruleset restricting who can create `v*.*.*` tags (recommended). The workflow already refuses a
+  tag whose commit is not on `main`, but anyone with write access can still publish the current `main`
+  head, or an older commit of it, by pushing such a tag, because the publish secrets are available to the
+  tag run. Restrict the pattern to the owner and the release token.
 - Settings, Actions, General: allow GitHub Actions to create and approve pull requests.
 - Branch protection: require `ci-ok` and `title / title`.
 

@@ -20,6 +20,9 @@ in a committed file.
 uv pip install crew-auth --index "https://__token__:${DC_TOKEN}@datacrew.space/packages/private/"
 ```
 
+The `__token__:${DC_TOKEN}@` URL form puts the token in the command line, so it can end up in shell history,
+process listings and CI logs. Prefer the `UV_INDEX_*` environment variables below where you can.
+
 `--index` (not `--index-url`) keeps PyPI for dependencies, because the private index does not proxy it. Do not
 use `--extra-index-url`: it invites dependency confusion.
 

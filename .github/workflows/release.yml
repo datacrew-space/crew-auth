@@ -36,6 +36,7 @@ jobs:
     with:
       runs-on: ${{ vars.CI_RUNS_ON }}
     secrets:
-      # Optional. A fine-grained token makes the release PR start the required checks. Unset, the
-      # release PR is opened but runs no checks; see docs/releasing.md.
+      # Required for publishing a wheel: a tag made with the default GITHUB_TOKEN starts no other
+      # workflow. Unset, the release PR is opened (without checks) but no wheel is published; see
+      # docs/releasing.md.
       token: ${{ secrets.RELEASE_PLEASE_TOKEN }}

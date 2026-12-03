@@ -60,8 +60,14 @@ def test_no_pull_request_trigger_anywhere_in_the_workflow():
     assert not re.search(r"pull_request", text)
 
 
+_SECRET_REFERENCE = re.compile(r"\$\{\{(?:(?!\}\}).)*(?<![A-Za-z0-9_-])secrets(?![A-Za-z0-9_-])", re.DOTALL)
+
+
 def _reads_secret(node: Any) -> bool:
-    return re.search(r"\$\{\{[^}]*(?<![A-Za-z0-9_-])secrets\.", yaml.safe_dump(node)) is not None
+    """True when any expression names `secrets` (secrets.X, secrets['X'], toJSON(secrets)) or a `secrets:` key."""
+    if any(isinstance(n, dict) and "secrets" in n for n in _walk(node)):
+        return True
+    return _SECRET_REFERENCE.search(yaml.safe_dump(node)) is not None
 
 
 @pytest.mark.unit
@@ -74,6 +80,13 @@ def test_secrets_appear_only_in_the_publish_step_env():
     assert env["R2_ACCESS_KEY_ID"] == "${{ secrets.PACKAGES_R2_ACCESS_KEY_ID }}"
     assert env["R2_SECRET_ACCESS_KEY"] == "${{ secrets.PACKAGES_R2_SECRET_ACCESS_KEY }}"
     assert not _reads_secret(steps[publish_index].get("run", ""))
+    secret_names = re.findall(r"secrets\.(\w+)", yaml.safe_dump(steps[publish_index]))
+    assert sorted(secret_names) == [
+        "PACKAGES_R2_ACCESS_KEY_ID",
+        "PACKAGES_R2_ACCOUNT_ID",
+        "PACKAGES_R2_SECRET_ACCESS_KEY",
+    ]
+    assert len(re.findall(r"(?<![A-Za-z0-9_-])secrets(?![A-Za-z0-9_-])", yaml.safe_dump(steps[publish_index]))) == 3
     for index, step in enumerate(steps):
         if index != publish_index:
             assert not _reads_secret(step), f"step {index} reads a secret"
@@ -81,6 +94,45 @@ def test_secrets_appear_only_in_the_publish_step_env():
         other = job if name != "build-and-publish" else {k: v for k, v in job.items() if k != "steps"}
         assert not _reads_secret(other), f"job {name} reads a secret"
     assert not _reads_secret({k: v for k, v in doc.items() if k != "jobs"})
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "expression",
+    ["${{ secrets.X }}", "${{ secrets['X'] }}", "${{ toJSON(secrets) }}", "${{ format('{0}', secrets) }}"],
+)
+def test_reads_secret_catches_every_expression_form(expression):
+    assert _reads_secret({"run": "echo", "env": {"A": expression}})
+
+
+@pytest.mark.unit
+def test_reads_secret_catches_a_secrets_key_and_ignores_lookalikes():
+    assert _reads_secret({"uses": "x/y/.github/workflows/z.yml@abc", "secrets": "inherit"})
+    assert not _reads_secret({"env": {"A": "${{ github.sha }}", "B": "${{ vars.no_secrets_here }}"}})
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("injection", ["${{ toJSON(secrets) }}", "${{ secrets['PACKAGES_R2_ACCOUNT_ID'] }}"])
+def test_the_secret_check_rejects_a_workflow_that_leaks_into_another_step(injection):
+    steps = _steps()
+    publish = _publish_index(steps)
+    mutated = [dict(step) for step in steps]
+    other = 0 if publish != 0 else 1
+    mutated[other]["env"] = {"LEAK": injection}
+    assert any(_reads_secret(step) for i, step in enumerate(mutated) if i != publish)
+
+
+@pytest.mark.unit
+def test_the_secret_check_rejects_inherited_secrets_on_a_job():
+    job = dict(_load()["jobs"]["runner"])
+    job["secrets"] = "inherit"
+    assert _reads_secret(job)
+
+
+@pytest.mark.unit
+def test_no_job_passes_secrets_down():
+    for name, job in _load()["jobs"].items():
+        assert "secrets" not in job, f"job {name} has a secrets key"
 
 
 @pytest.mark.unit
@@ -134,3 +186,51 @@ def test_actions_are_pinned_by_commit_sha():
 def test_vendored_publish_scripts_are_present():
     assert (ROOT / ".github" / "scripts" / "r2-publish.sh").is_file()
     assert (ROOT / ".github" / "scripts" / "scan-artifact-secrets.py").is_file()
+
+
+def _checkout_with(steps: list[dict[str, Any]]) -> dict[str, Any]:
+    checkouts = [s for s in steps if s.get("uses", "").startswith("actions/checkout@")]
+    assert len(checkouts) == 1
+    return checkouts[0].get("with", {})
+
+
+@pytest.mark.unit
+def test_tag_commit_must_be_on_main_before_build_or_publish():
+    steps = _steps()
+    guard = _step_index(steps, "merge-base --is-ancestor")
+    run = steps[guard]["run"]
+    assert "origin/main" in run
+    assert "GITHUB_SHA" in run
+    assert "exit 1" in run
+    assert guard < _step_index(steps, "python -m build")
+    assert guard < _publish_index(steps)
+    assert not _reads_secret(steps[guard])
+    assert "env" not in steps[guard] or not steps[guard]["env"]
+    assert _checkout_with(steps).get("fetch-depth") == 0
+
+
+@pytest.mark.unit
+def test_the_branch_guard_runs_right_after_checkout():
+    steps = _steps()
+    checkout = next(i for i, s in enumerate(steps) if s.get("uses", "").startswith("actions/checkout@"))
+    assert _step_index(steps, "merge-base --is-ancestor") == checkout + 1
+
+
+@pytest.mark.unit
+def test_build_toolchain_is_pinned_exactly():
+    steps = _steps()
+    runs = "\n".join(s.get("run", "") for s in steps)
+    assert "uv sync --frozen" in runs
+    for tool in ("uv", "build", "hatchling"):
+        assert re.search(rf"(?<![\w-]){tool}==\d+(\.\d+)+(?![\w.])", runs), f"{tool} is not pinned with =="
+    assert "--no-build-isolation" in runs or "--no-isolation" in runs
+    assert not re.search(r"pip install[^\n]*\.\[dev\]", runs)
+    assert not re.search(r"pip install build(?!=)", runs)
+
+
+@pytest.mark.unit
+def test_wheel_version_is_read_with_an_anchored_pattern_not_cut():
+    steps = _steps()
+    run = steps[_step_index(steps, "wheel is ${WHEEL_VERSION}")]["run"]
+    assert "cut -d-" not in run
+    assert "crew_auth-" in run
