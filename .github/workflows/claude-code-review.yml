@@ -1,6 +1,6 @@
 name: Claude Code Review
 
-# Caller for the shared review loop. Off until the repository variable CLAUDE_REVIEW_ENABLED is `true`.
+# Caller for the shared review loop. Off until the repository variable CI_CODE_REVIEWER_ENABLED is `true`.
 # The Infisical coordinates are the adopter's, so they come from repository variables, not from this file.
 # Pin BOTH the `uses:` ref and `tooling-ref` to the same commit SHA of datacrew-space/ci-workflows,
 # and bump them together in a reviewed PR (Renovate or Dependabot can do it).
@@ -29,8 +29,8 @@ permissions:
 
 jobs:
   review:
-    # Opt-in: set the repository variable CLAUDE_REVIEW_ENABLED=true once the secrets exist.
-    if: ${{ vars.CLAUDE_REVIEW_ENABLED == 'true' && (github.event.action != 'edited' || github.event.changes.base != null) }}
+    # Opt-in: set the repository variable CI_CODE_REVIEWER_ENABLED=true once the secrets exist.
+    if: ${{ vars.CI_CODE_REVIEWER_ENABLED == 'true' && (github.event.action != 'edited' || github.event.changes.base != null) }}
     uses: datacrew-space/ci-workflows/.github/workflows/claude-code-review.yml@2e0b703b3d288b8581bcaea45fafd8a28b666581
     with:
       tooling-ref: 2e0b703b3d288b8581bcaea45fafd8a28b666581
