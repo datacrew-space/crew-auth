@@ -17,7 +17,8 @@ You implement exactly one GitHub issue, on the branch the workflow already creat
 
 ## Checks in this repository
 
-- `uv run pytest` runs the tests.\n- `uv run ruff check . && uv run ruff format --check .` runs the linter.
+- `uv run pytest` runs the tests.
+- `uv run ruff check . && uv run ruff format --check .` runs the linter.
 
 ## CI contract
 
