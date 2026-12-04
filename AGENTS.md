@@ -47,15 +47,16 @@ uvx pre-commit run --all-files
 ## Releases
 
 Release-please opens a release PR from Conventional Commits on `main`; merging it tags and creates a
-GitHub release. There is no publish job. See [docs/releasing.md](docs/releasing.md). Commit and PR
+GitHub release. Pushing the tag also runs `release-wheel.yml`, which publishes the wheel to the gated
+private package index (owner ruling, 2026-12-03). See [docs/releasing.md](docs/releasing.md). Commit and PR
 titles use `feat`, `fix`, `docs`, `chore`, `ci`, `test`, `refactor`, `perf`, `build`, `style` or
 `revert`; a hook checks commits and `pr-title.yml` checks the PR title.
 
 ## Do not
 
 - Skip hooks (`--no-verify`) or edit `ruff-base.toml`.
-- Add a publish workflow, or a self-hosted runner for pull request jobs: pull requests from forks
-  must never reach one.
+- Publish anywhere but `private/crew-auth/` (the gated index), or add a self-hosted runner for pull request
+  jobs: pull requests from forks must never reach one.
 - Set repository secrets, variables or settings. The owner does that; see `docs/releasing.md`.
 - Change library behaviour in a docs or CI change. Report a bug instead.
 - Add `pull_request_target` to any workflow.
