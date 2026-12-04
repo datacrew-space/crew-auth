@@ -12,6 +12,17 @@ from other issuers you configure.
 
 ## Install
 
+This repository is public, so you can install from source without a token:
+
+```
+uv pip install "crew-auth @ git+https://github.com/datacrew-space/crew-auth"
+```
+
+Pin a tag or commit (`...crew-auth@<ref>`) for reproducible builds. The gated index below is for datacrew
+deployments that already hold an entitlement; outside users do not need it.
+
+### From the gated private index
+
 Builds are served from the gated private index at datacrew.space. Downloading needs a `dc_` token whose
 subject holds the `packages-private` entitlement (or a site admin). Keep the token in the environment, never
 in a committed file.
