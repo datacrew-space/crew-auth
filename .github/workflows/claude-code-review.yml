@@ -46,9 +46,9 @@ jobs:
     # On by default once this file is merged: set the secrets and variables first (see set-up-ci-flows in
     # datacrew-space/ci-workflows). The repository variable CI_CODE_REVIEWER_ENABLED=false turns the reviewer off.
     if: ${{ vars.CI_CODE_REVIEWER_ENABLED != 'false' && (github.event.action != 'edited' || github.event.changes.base != null) }}
-    uses: datacrew-space/ci-workflows/.github/workflows/claude-code-review.yml@da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
+    uses: datacrew-space/ci-workflows/.github/workflows/claude-code-review.yml@b20ae6ce2343539bcaa9c8fffdc3ed5ed0b5d92e
     with:
-      tooling-ref: da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
+      tooling-ref: b20ae6ce2343539bcaa9c8fffdc3ed5ed0b5d92e
       infisical-domain: ${{ vars.INFISICAL_DOMAIN }}
       infisical-project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
       # Other bots that open pull requests or mark them ready. Never `*`.
