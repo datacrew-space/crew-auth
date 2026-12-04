@@ -1,0 +1,154 @@
+# Build the wheel on a version tag and publish it to the GATED PRIVATE prefix of the R2 bucket behind
+# https://datacrew.space/packages/private/crew-auth/ (jaewilson07/datacrew-site ADR-038).
+# Reference: datacrew-site .agents/runbooks/release-wheel/RUNBOOK.md (the dc-auth release this replaces).
+#
+# Object key: private/crew-auth/<wheel filename>. The route handler serves /packages/private/<pkg>/ only to
+# a `dc_` token whose subject holds the `packages-private` entitlement (or a site admin); anonymous is 401.
+# Consumers install with:
+#   uv pip install crew-auth --index "https://__token__:${DC_TOKEN}@datacrew.space/packages/private/"
+# (--index, not --index-url: the private index has no PyPI proxy, so dependencies must still resolve from
+# PyPI. Never --extra-index-url: dependency confusion.)
+#
+# Required Actions secrets (Settings -> Secrets -> Actions; a human adds them, this workflow never sets them):
+#   PACKAGES_R2_ACCOUNT_ID, PACKAGES_R2_ACCESS_KEY_ID, PACKAGES_R2_SECRET_ACCESS_KEY
+#   (an R2 API token with Object Read & Write on the `datacrew-packages` bucket only; ADR-050 update
+#   documents the blast-radius caveat of sharing that token).
+#
+# Published versions are immutable (If-None-Match): re-running this job for the same tag rebuilds identical
+# bytes (SOURCE_DATE_EPOCH, best effort) and is a no-op; different bytes under the same filename fail. Bump the version.
+# .github/scripts/ holds vendored copies of datacrew-site's r2-publish.sh and scan-artifact-secrets.py:
+# change those there first.
+#
+# One-time bucket setup (datacrew-site RUNBOOK): the `private/` prefix already has an indefinite-retention
+# lock rule; no per-package lock rule is needed beneath it.
+name: Release wheel to the private package index
+
+on:
+    push:
+        tags:
+            - "v*.*.*"
+
+permissions:
+    contents: read
+
+jobs:
+    # Picks the runner: self-hosted (vars.CI_RUNS_ON) only for trusted accounts on this private repo, else
+    # GitHub-hosted. See ci-workflows docs/select-runner.md. In this workflow it is the only place CI_RUNS_ON is read
+    # (release.yml reads it for the release-please job).
+    runner:
+        uses: datacrew-space/ci-workflows/.github/workflows/select-runner.yml@da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
+        permissions:
+            contents: read
+        with:
+            tooling-ref: da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
+            trusted-runs-on: ${{ vars.CI_RUNS_ON }}
+            trusted-actors: '["jaewilson07","alix-at-dc"]'
+
+    build-and-publish:
+        needs: runner
+        runs-on: ${{ fromJSON(needs.runner.outputs.runs-on) }}
+        timeout-minutes: 20
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  # Full history, so the next step can test whether the tagged commit is on main.
+                  fetch-depth: 0
+
+            - name: Require the tagged commit to be on main
+              # Fails closed, before the build and before any secret is in scope: anyone with write access
+              # can push a v*.*.* tag on any commit, and only commits that reached main are reviewed.
+              # The tag ruleset in docs/releasing.md is the stronger, owner-set control.
+              run: |
+                  git fetch --no-tags origin main:refs/remotes/origin/main
+                  if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+                      echo "::error::tagged commit ${GITHUB_SHA} is not on main; refusing to publish"
+                      exit 1
+                  fi
+
+            - name: Set up Python
+              uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+              with:
+                  python-version: "3.13"
+
+            - name: Install pinned tools and locked dependencies
+              # Pinned: uv, build and hatchling (exact versions) and every test and runtime dependency
+              # (uv.lock via --frozen). Not pinned: build's own dependencies (packaging, pyproject-hooks) and
+              # the runner image. hatchling is installed here so the build can skip isolation, which would
+              # otherwise fetch the latest hatchling.
+              run: |
+                  pip install uv==0.13.12 build==1.6.1 hatchling==1.33.0
+                  uv sync --frozen
+
+            - name: Test
+              run: uv run --no-sync pytest tests -q
+
+            - name: Build wheel
+              # Pin the wheel's zip timestamps to the tagged commit so a retried job usually rebuilds the same
+              # bytes. The build tools are pinned, but build's own dependencies and the runner image are not,
+              # so this is best effort, not a guarantee; if one changes the bytes, the publish step reports
+              # a conflict and the version must be bumped.
+              run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python -m build --wheel --no-isolation
+
+            - name: Inspect wheel
+              id: wheel
+              run: |
+                  WHEEL=$(find dist -maxdepth 1 -name '*.whl' | head -1)
+                  WHEEL_NAME=$(basename "$WHEEL")
+                  SHA256=$(sha256sum "$WHEEL" | cut -d' ' -f1)
+                  VERSION="${GITHUB_REF_NAME#v}"
+                  # The published filename is permanent: refuse a tag whose version disagrees with pyproject.toml's.
+                  if [[ ! "$WHEEL_NAME" =~ ^crew_auth-([0-9][^-]*)-[^-]+-[^-]+-[^-]+\.whl$ ]]; then
+                      echo "::error::unexpected wheel filename ${WHEEL_NAME}"
+                      exit 1
+                  fi
+                  WHEEL_VERSION="${BASH_REMATCH[1]}"
+                  if [ "$WHEEL_VERSION" != "$VERSION" ]; then
+                      echo "::error::tag ${GITHUB_REF_NAME} but the wheel is ${WHEEL_VERSION}; bump pyproject.toml"
+                      exit 1
+                  fi
+                  {
+                      echo "path=$WHEEL"
+                      echo "name=$WHEEL_NAME"
+                      echo "sha256=$SHA256"
+                      echo "version=$VERSION"
+                  } >> "$GITHUB_OUTPUT"
+                  echo "Built $WHEEL_NAME (sha256=$SHA256, version=$VERSION)"
+
+            - name: Scan wheel for credentials
+              run: python3 .github/scripts/scan-artifact-secrets.py "${{ steps.wheel.outputs.path }}"
+
+            - name: Verify the private index is gated (before publish)
+              # Fail fast, before any upload: if the private index answers an anonymous request with
+              # anything but 401, publishing into it would expose the wheel. The authenticated half (uv pip
+              # install with a dc_ token) is a manual check; see the PR description.
+              run: |
+                  code=$(curl -s -o /dev/null -w '%{http_code}' "https://datacrew.space/packages/private/crew-auth")
+                  echo "anonymous GET /packages/private/crew-auth -> HTTP ${code}"
+                  if [ "$code" != "401" ]; then
+                      echo "::error::expected 401 for an anonymous request to the private index, got ${code}"
+                      exit 1
+                  fi
+
+            - name: Publish to R2 (private/crew-auth/)
+              env:
+                  R2_ACCOUNT_ID: ${{ secrets.PACKAGES_R2_ACCOUNT_ID }}
+                  R2_ACCESS_KEY_ID: ${{ secrets.PACKAGES_R2_ACCESS_KEY_ID }}
+                  R2_SECRET_ACCESS_KEY: ${{ secrets.PACKAGES_R2_SECRET_ACCESS_KEY }}
+                  WHEEL_PATH: ${{ steps.wheel.outputs.path }}
+                  WHEEL_NAME: ${{ steps.wheel.outputs.name }}
+              run: |
+                  .github/scripts/r2-publish.sh "private/crew-auth/${WHEEL_NAME}" "$WHEEL_PATH" \
+                      --source "${GITHUB_REPOSITORY}@${GITHUB_REF_NAME} ${GITHUB_SHA}"
+
+            - name: Verify the private index is gated (after publish)
+              # After the upload, confirm publishing did not expose the index: an anonymous request must
+              # still be refused (401). No token is available to CI, so this is the negative half only.
+              run: |
+                  code=$(curl -s -o /dev/null -w '%{http_code}' "https://datacrew.space/packages/private/crew-auth")
+                  echo "anonymous GET /packages/private/crew-auth -> HTTP ${code}"
+                  if [ "$code" != "401" ]; then
+                      echo "::error::expected 401 for an anonymous request to the private index, got ${code}"
+                      exit 1
+                  fi
