@@ -77,6 +77,21 @@ claims.exp     # int | None — None for no-expiry service tokens
 in your own dependency or middleware, offloading it with `asyncio.to_thread`
 from an async handler.
 
+## Delegated tokens (mdrag `dcd_`)
+
+`DelegatedTokenClient` gets, refreshes and checks a delegated `dcd_` token from mdrag. It is sync, has a
+deadline on every call (`timeout`, default 5 s), and raises a named `DelegatedTokenError` subclass for each
+refusal. The token is a `DelegatedToken` whose `repr` is redacted; read it with `reveal()`.
+
+```python
+from crew_auth import DelegatedTokenClient
+
+with DelegatedTokenClient("https://mdrag.example.com", app_credential) as client:
+    token = client.exchange(user_dc_token, actor="agent-1", agent_run_id="run-1")
+    who = client.whoami(token)  # AnonymousCallerError for the anonymous record, never a user
+    token = client.refresh(token)  # DelegatedTokenRefreshExpiredError once the window has closed
+```
+
 ## Trusting other issuers (multi-issuer)
 
 `verify_datacrew_token()` verifies against one built-in entry: datacrew.space.

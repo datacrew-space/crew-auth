@@ -56,3 +56,63 @@ class IssuerConfigurationError(DatacrewAuthError):
     audience), never while verifying a token, so a bad deployment fails at
     startup rather than on the first request.
     """
+
+
+class DelegatedTokenError(DatacrewAuthError):
+    """Base of every failure of the delegated-token client (exchange, refresh, whoami).
+
+    ``status`` is the HTTP status as an ``int`` (``None`` when no response was
+    received) and ``reason`` is mdrag's ``error_code`` when it sent one. The
+    message never carries a token, a credential, or the server's ``detail``.
+    """
+
+    def __init__(self, message: str, *, reason: str, status: int | None = None) -> None:
+        super().__init__(message, reason=reason)
+        self.status = status
+
+
+class AppCredentialError(DelegatedTokenError):
+    """mdrag refused the app credential: missing, unknown, rotated away, or for another app."""
+
+
+class SubjectTokenInvalidError(DelegatedTokenError):
+    """The exchange's ``subject_token`` is not a valid credential of its declared type."""
+
+
+class TokenExchangeRefusedError(DelegatedTokenError):
+    """mdrag will not exchange this input (a ``mat_``/``hok_`` key, unknown type, changed actor)."""
+
+
+class DelegatedTokenInvalidError(DelegatedTokenError):
+    """The ``dcd_`` token matches no issued token, or its app is gone."""
+
+
+class DelegatedTokenExpiredError(DelegatedTokenError):
+    """The ``dcd_`` token's expiry has passed, so it can no longer be used or refreshed.
+
+    Exchange the driver's credential again.
+    """
+
+
+class DelegatedTokenRefreshExpiredError(DelegatedTokenError):
+    """The refresh window of the ``dcd_`` token has closed. Exchange the driver's credential again."""
+
+
+class DelegatedTokenUserRevokedError(DelegatedTokenError):
+    """The user the token acts for was revoked after it was minted."""
+
+
+class AppDisabledError(DelegatedTokenError):
+    """The app the token belongs to is disabled."""
+
+
+class AnonymousCallerError(DelegatedTokenError):
+    """``whoami`` came back as the anonymous record (empty ``user_id``). Never a user."""
+
+
+class MdragUnavailableError(DelegatedTokenError):
+    """mdrag could not be reached, or did not answer before the deadline."""
+
+
+class MdragResponseError(DelegatedTokenError):
+    """Any other non-2xx answer, or a 2xx whose body does not have the documented shape."""
