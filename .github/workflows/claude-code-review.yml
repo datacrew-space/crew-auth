@@ -42,7 +42,36 @@ jobs:
           echo "::warning title=CI code reviewer is off::This pull request was not reviewed by the CI code reviewer. The owner turns it on by deleting the repository variable CI_CODE_REVIEWER_ENABLED or setting it to anything but false."
           echo "CI code reviewer is off: the repository variable CI_CODE_REVIEWER_ENABLED is false. Delete it to review pull requests." >> "$GITHUB_STEP_SUMMARY"
 
+  # Picks the runner: self-hosted (vars.CI_RUNS_ON) only for trusted accounts on this private repo, else
+  # GitHub-hosted. These are the rules of ci-workflows docs/select-runner.md, written as an expression: the shared
+  # selector always starts on a hosted machine, and while GitHub billing blocks those, nothing starts at all.
+  # Go back to the shared selector once it can run without a hosted machine.
+  runner:
+    if: ${{ vars.CI_CODE_REVIEWER_ENABLED != 'false' && (github.event.action != 'edited' || github.event.changes.base != null) }}
+    name: runner / select
+    runs-on: >-
+      ${{ fromJSON(
+        github.event.repository.visibility == 'private'
+        && contains(fromJSON('["jaewilson07","alix-at-dc"]'), github.actor)
+        && contains(fromJSON('["jaewilson07","alix-at-dc"]'), github.triggering_actor)
+        && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+          || (github.event_name == 'pull_request'
+            && contains(fromJSON('["jaewilson07","alix-at-dc"]'), github.event.pull_request.user.login)
+            && github.event.pull_request.head.repo.full_name == github.repository))
+        && vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+    steps:
+      - name: Report the runner
+        id: pick
+        env:
+          PICK: ${{ runner.environment == 'self-hosted' && vars.CI_RUNS_ON || '"ubuntu-latest"' }}
+        run: echo "runs-on=$PICK" >> "$GITHUB_OUTPUT"
+
   review:
+    needs: runner
     # On by default once this file is merged: set the secrets and variables first (see set-up-ci-flows in
     # datacrew-space/ci-workflows). The repository variable CI_CODE_REVIEWER_ENABLED=false turns the reviewer off.
     if: ${{ vars.CI_CODE_REVIEWER_ENABLED != 'false' && (github.event.action != 'edited' || github.event.changes.base != null) }}
@@ -56,9 +85,8 @@ jobs:
       infisical-project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
       # Other bots that open pull requests or mark them ready. Never `*`.
       allowed-bots: ci-implementer,ci-review-orchestrator
-      # GitHub-hosted only. This repository takes pull requests from forks, and fork code must never
-      # reach a self-hosted runner, so there is no CI_RUNS_ON here (a deviation from app-baseline).
-      runs-on: '"ubuntu-latest"'
+      # The `runner` job's answer, so the review runs where CI runs. Fork pull requests get ubuntu-latest there.
+      runs-on: ${{ needs.runner.outputs.runs-on }}
       # responder-bot-login: my-responder   # only if your responder App is not ci-review-responder
       # responder-bot-id: "123456"          # that App's bot user id; also change the cancel-in-progress
       #                                     # line above from ci-review-responder[bot] to it
