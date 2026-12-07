@@ -1,5 +1,8 @@
 # AGENTS.md
 
+Parent repo: `datacrew-space/app-baseline`. Read its [`AGENTS.md`](https://github.com/datacrew-space/app-baseline/blob/main/AGENTS.md)
+before setting up or changing CI, CI agents or tickets.
+
 crew-auth verifies datacrew `dc_` JWTs and RFC 9068 access tokens. Users and examples are in
 [README.md](README.md); this file is for coding agents working in the repository.
 
