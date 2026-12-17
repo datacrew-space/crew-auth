@@ -37,7 +37,7 @@ SUPPORTED = {
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("module", ["crew_auth", *SUPPORTED])
+@pytest.mark.parametrize("module", ["crew_auth", "crew_auth.credentials", *SUPPORTED])
 def test_every_name_in_all_exists(module):
     mod = importlib.import_module(module)
     assert all(hasattr(mod, name) for name in mod.__all__)
@@ -71,3 +71,18 @@ def test_wire_constants_do_not_change():
     assert ACCESS_TOKEN_TYP == "at+jwt"
     assert JWKS_URL == "https://datacrew.space/.well-known/jwks.json"
     assert ACTIVE_JTI_URL == "https://datacrew.space/.well-known/dc-active-jti.json"
+
+
+@pytest.mark.unit
+def test_credentials_names_are_reexported_with_the_explicit_as_form():
+    tree = ast.parse((SRC / "credentials" / "__init__.py").read_text(encoding="utf8"))
+    imported = [
+        alias
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("crew_auth.credentials.")
+        for alias in node.names
+    ]
+    assert imported
+    assert all(alias.asname == alias.name for alias in imported)
+    credentials = importlib.import_module("crew_auth.credentials")
+    assert {alias.name for alias in imported} == set(credentials.__all__)
