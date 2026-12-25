@@ -14,8 +14,23 @@ from crew_auth.constants import ACCESS_TOKEN_TYP as ACCESS_TOKEN_TYP
 from crew_auth.constants import ACTIVE_JTI_URL as ACTIVE_JTI_URL
 from crew_auth.constants import JWKS_URL as JWKS_URL
 from crew_auth.constants import JWT_ISSUER as JWT_ISSUER
+from crew_auth.delegated import DelegatedIdentity as DelegatedIdentity
+from crew_auth.delegated import DelegatedToken as DelegatedToken
+from crew_auth.delegated import DelegatedTokenClient as DelegatedTokenClient
+from crew_auth.exceptions import AnonymousCallerError as AnonymousCallerError
+from crew_auth.exceptions import AppCredentialError as AppCredentialError
+from crew_auth.exceptions import AppDisabledError as AppDisabledError
 from crew_auth.exceptions import DatacrewAuthError as DatacrewAuthError
+from crew_auth.exceptions import DelegatedTokenError as DelegatedTokenError
+from crew_auth.exceptions import DelegatedTokenExpiredError as DelegatedTokenExpiredError
+from crew_auth.exceptions import DelegatedTokenInvalidError as DelegatedTokenInvalidError
+from crew_auth.exceptions import DelegatedTokenRefreshExpiredError as DelegatedTokenRefreshExpiredError
+from crew_auth.exceptions import DelegatedTokenUserRevokedError as DelegatedTokenUserRevokedError
 from crew_auth.exceptions import IssuerConfigurationError as IssuerConfigurationError
+from crew_auth.exceptions import MdragResponseError as MdragResponseError
+from crew_auth.exceptions import MdragUnavailableError as MdragUnavailableError
+from crew_auth.exceptions import SubjectTokenInvalidError as SubjectTokenInvalidError
+from crew_auth.exceptions import TokenExchangeRefusedError as TokenExchangeRefusedError
 from crew_auth.exceptions import TokenInvalidError as TokenInvalidError
 from crew_auth.exceptions import TrustStoreUnavailableError as TrustStoreUnavailableError
 from crew_auth.issuers import DATACREW_ISSUER as DATACREW_ISSUER
@@ -30,9 +45,24 @@ __all__ = [
     "DATACREW_ISSUER",
     "JWKS_URL",
     "JWT_ISSUER",
+    "AnonymousCallerError",
+    "AppCredentialError",
+    "AppDisabledError",
     "DatacrewAuthError",
+    "DelegatedIdentity",
+    "DelegatedToken",
+    "DelegatedTokenClient",
+    "DelegatedTokenError",
+    "DelegatedTokenExpiredError",
+    "DelegatedTokenInvalidError",
+    "DelegatedTokenRefreshExpiredError",
+    "DelegatedTokenUserRevokedError",
     "IssuerConfig",
     "IssuerConfigurationError",
+    "MdragResponseError",
+    "MdragUnavailableError",
+    "SubjectTokenInvalidError",
+    "TokenExchangeRefusedError",
     "TokenInvalidError",
     "TrustStoreUnavailableError",
     "VerifiedClaims",

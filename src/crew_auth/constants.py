@@ -47,3 +47,14 @@ ACTIVE_JTI_CACHE_TTL_SECONDS = 300.0
 
 # --- HTTP ----------------------------------------------------------------
 HTTP_TIMEOUT_SECONDS = 5.0
+
+# --- mdrag delegated-token protocol (RFC 8693) ---------------------------
+# Mirrors mdrag's `capabilities.access.app_models` and the apps/users routers.
+APP_CREDENTIAL_HEADER = "X-DC-App-Credential"
+TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange"
+SUBJECT_DC_TOKEN = "urn:datacrew:token-type:dc_token"
+SUBJECT_WIKI_ASSERTION = "urn:datacrew:token-type:wiki_assertion"
+SUBJECT_DELEGATED_TOKEN = "urn:datacrew:token-type:delegated_token"
+DELEGATED_TOKEN_PREFIX = "dcd_"
+APP_TOKEN_PATH = "/api/v1/apps/token"
+WHOAMI_PATH = "/api/v1/users/me"
