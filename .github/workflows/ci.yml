@@ -1,9 +1,9 @@
 # Pull request and main CI. Lint and tests come from the shared reusable workflow in
 # datacrew-space/ci-workflows, pinned to one reviewed commit SHA (`uses:` and `tooling-ref` must match).
 #
-# Runner: GitHub-hosted only. Pull requests from forks run code the maintainers have not reviewed, so
-# this workflow never uses a self-hosted runner. The runner variable CI_RUNS_ON is read only by release.yml
-# and release-wheel.yml, which never run on pull requests. No secrets are used.
+# Runner: the `runner` job picks it. Self-hosted (vars.CI_RUNS_ON) only for trusted accounts on this private
+# repo with a same-repo pull request head; fork pull requests and every other actor stay GitHub-hosted, since
+# fork code has not been reviewed. Until CI_RUNS_ON is set, everything runs on ubuntu-latest. No secrets are used.
 # Do not add `pull_request_target`: it would give fork code a token.
 # release.yml only tags and creates a GitHub release; release-wheel.yml publishes on that tag.
 # pr-title.yml is a separate workflow: it runs on pull requests only, so it is not part of `ci-ok`.
@@ -25,10 +25,39 @@ permissions:
   contents: read
 
 jobs:
+  # Picks the runner: self-hosted (vars.CI_RUNS_ON) only for trusted accounts on this private repo, else
+  # GitHub-hosted. These are the rules of ci-workflows docs/select-runner.md, written as an expression: the shared
+  # selector always starts on a hosted machine, and while GitHub billing blocks those, nothing starts at all.
+  # Go back to the shared selector once it can run without a hosted machine.
+  runner:
+    name: runner / select
+    runs-on: >-
+      ${{ fromJSON(
+        github.event.repository.visibility == 'private'
+        && contains(fromJSON('["jaewilson07","alix-at-dc"]'), github.actor)
+        && contains(fromJSON('["jaewilson07","alix-at-dc"]'), github.triggering_actor)
+        && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+          || (github.event_name == 'pull_request'
+            && contains(fromJSON('["jaewilson07","alix-at-dc"]'), github.event.pull_request.user.login)
+            && github.event.pull_request.head.repo.full_name == github.repository))
+        && vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+    steps:
+      - name: Report the runner
+        id: pick
+        env:
+          PICK: ${{ runner.environment == 'self-hosted' && vars.CI_RUNS_ON || '"ubuntu-latest"' }}
+        run: echo "runs-on=$PICK" >> "$GITHUB_OUTPUT"
+
   python:
+    needs: runner
     uses: datacrew-space/ci-workflows/.github/workflows/python-ci.yml@da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
     with:
-      runs-on: '"ubuntu-latest"'
+      # The `runner` job's answer (a JSON string), as the shared workflow's input expects.
+      runs-on: ${{ needs.runner.outputs.runs-on }}
       python-version: "3.13"
       tooling-ref: da4a2a816e0b4c6977d55ccb9dceae2d41db71b1
       pytest-args: tests/ -q --tb=short
@@ -44,13 +73,14 @@ jobs:
   ci-ok:
     name: ci-ok
     needs:
+      - runner
       - python
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.runner.outputs.runs-on || '"ubuntu-latest"') }}
     timeout-minutes: 5
     steps:
       - name: Fail if any needed job failed or was cancelled
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        if: ${{ needs.runner.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |

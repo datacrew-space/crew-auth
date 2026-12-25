@@ -42,4 +42,5 @@ packages = ["src/crew_auth"]
 [tool.pytest.ini_options]
 markers = [
     "unit: fast, no network/filesystem dependency",
+    "live: reads a real secrets manager; needs CREW_AUTH_LIVE_INFISICAL=1 and the CREW_AUTH_LIVE_* variables",
 ]

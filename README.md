@@ -12,6 +12,17 @@ from other issuers you configure.
 
 ## Install
 
+This repository is public, so you can install from source without a token:
+
+```
+uv pip install "crew-auth @ git+https://github.com/datacrew-space/crew-auth"
+```
+
+Pin a tag or commit (`...crew-auth@<ref>`) for reproducible builds. The gated index below is for datacrew
+deployments that already hold an entitlement; outside users do not need it.
+
+### From the gated private index
+
 Builds are served from the gated private index at datacrew.space. Downloading needs a `dc_` token whose
 subject holds the `packages-private` entitlement (or a site admin). Keep the token in the environment, never
 in a committed file.
@@ -181,6 +192,49 @@ How it works:
   non-empty `audience` on each (the exported `DATACREW_ISSUER` has none, so pass
   your own entry); otherwise `IssuerConfigurationError` is raised at
   construction.
+
+## Credential store
+
+`crew_auth.credentials` reads a credential at the moment it is needed, from a store chosen by config. It is
+read-only: there is no `put`, and `CredentialStores.put` raises `CredentialStoreReadOnlyError`. Nothing is
+cached (only the Infisical access token is held until it nears expiry), and there is no fallback to another
+store, an environment variable or a file.
+
+```python
+from crew_auth.credentials import CredentialRef, CredentialStores, get_sync
+
+config = {  # the parsed `credentials` section of your config.yaml; all of it is non-secret
+    "stores": {
+        "default": {
+            "plugin": "infisical",
+            "settings": {
+                "api_url": "https://infisical.example.com",
+                "environment": "prod",
+                "project_slug": "my-project",  # or project_id; exactly one
+            },
+            "allowed_prefixes": ["/my-app/"],
+        }
+    }
+}
+stores = CredentialStores.from_config(config)  # raises CredentialStoreConfigError on bad config
+ref = CredentialRef(store="default", path="/my-app/slack", key="BOT_TOKEN")
+token = await stores.get(ref)  # SecretValue: str() and repr() print [REDACTED]
+token.reveal()  # the only way to read the value
+await stores.exists(ref)  # True or False, never the value
+get_sync(stores, ref)  # for boot scripts; raises RuntimeError inside a running event loop
+```
+
+- `allowed_prefixes` is checked before any plugin is called. A path outside it, or with an empty, `.` or
+  `..` segment, raises `CredentialPathNotAllowedError`.
+- Errors, all under `CredentialError`: `CredentialNotFoundError`, `CredentialAccessDeniedError` (a 403 means
+  the caller cannot see the credential, not that it is absent), `CredentialStoreUnavailableError` (timeout,
+  network error, 5xx), `CredentialPathNotAllowedError`, `CredentialStoreReadOnlyError` and
+  `CredentialStoreConfigError`.
+- Plugins: `infisical` (universal-auth machine identity from `INFISICAL_CLIENT_ID` and
+  `INFISICAL_CLIENT_SECRET`, the only values read from the environment; `timeout_seconds` defaults to 10) and
+  `memory` (settings `{"values": {"/path": {"KEY": "value"}}}`, for tests). Add your own with
+  `register_plugin(name, factory)` or the entry-point group `crew_auth.credential_stores`.
+- The live Infisical test is skipped unless `CREW_AUTH_LIVE_INFISICAL=1` (see `tests/credentials/`).
 
 ## What it verifies
 
