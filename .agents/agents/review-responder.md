@@ -55,7 +55,7 @@ only thing left, make no commit: the workflow then hands the PR to a human, whic
   default branch. Never change labels or the PR's draft state.
 - Do not widen scope: no unrelated refactors, no new features.
 - Repo rules: the checks are `python -m pytest tests -q`, `bash tests/test-classify-claude-review.sh`,
-  actionlint and shellcheck, and the required check is `ci-ok`. Workflows, scripts and `.agents/` are
+  actionlint and shellcheck, and the required check is `ci-ok`. Workflows, scripts and the agent-instructions directory (`internal-ref: allow`) are
   protected paths, so most findings here are "Needs a human: protected file".
 - Do not weaken a check to make it pass (no deleted or skipped tests, no lint ignores, no
   `continue-on-error`).

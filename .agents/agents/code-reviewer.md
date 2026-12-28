@@ -63,7 +63,7 @@ public-repo guards; the required check is `ci-ok`. Read it with `gh pr checks`.
 - A deleted or skipped test, a loosened threshold, an added lint ignore, `continue-on-error` on a
   check, `--no-verify`.
 - Edits to the review gate itself (`claude-code-review.yml`, `scripts/review-*`, `scripts/protected-paths.sh`,
-  `.agents/`) that are not the PR's stated purpose.
+  the agent-instructions directory (`internal-ref: allow`) that are not the PR's stated purpose.
 
 ## CI mode (CI contract)
 
