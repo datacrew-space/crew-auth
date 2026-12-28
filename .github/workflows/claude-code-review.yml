@@ -75,9 +75,9 @@ jobs:
     # On by default once this file is merged: set the secrets and variables first (see set-up-ci-flows in
     # datacrew-space/ci-workflows). The repository variable CI_CODE_REVIEWER_ENABLED=false turns the reviewer off.
     if: ${{ vars.CI_CODE_REVIEWER_ENABLED != 'false' && (github.event.action != 'edited' || github.event.changes.base != null) }}
-    uses: datacrew-space/ci-workflows/.github/workflows/claude-code-review.yml@fe790e70dd67a24abe376f8af434cb029595da5c
+    uses: datacrew-space/ci-workflows/.github/workflows/claude-code-review.yml@0863ac442a335141077141575f75e322116a23e2
     with:
-      tooling-ref: fe790e70dd67a24abe376f8af434cb029595da5c
+      tooling-ref: 0863ac442a335141077141575f75e322116a23e2
       auto-merge-label: automerge
       fallback-base-url: ${{ vars.HOUSE_GATEWAY_BASE_URL }}
       fallback-model: claude-house
