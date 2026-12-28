@@ -97,7 +97,7 @@ jobs:
       #   */generated/*
       # reviewer-agent: .agents/agents/code-reviewer.md   # read from the BASE branch, not the PR; if it is
       # responder-agent: .agents/agents/review-responder.md # not there yet, the generic template is used (warning)
-      # push-runs-on: '"ubuntu-latest"'       # JSON; unset disables the responder's push
+      push-runs-on: ${{ vars.CI_PUSH_RUNS_ON }} # JSON-quoted label, e.g. '"ubuntu-latest"'; unset disables the responder's push
     secrets:
       INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
       INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
