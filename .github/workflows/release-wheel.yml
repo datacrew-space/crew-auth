@@ -152,4 +152,3 @@ jobs:
                       echo "::error::expected 401 for an anonymous request to the private index, got ${code}"
                       exit 1
                   fi
-
