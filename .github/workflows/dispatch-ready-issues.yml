@@ -30,7 +30,7 @@ jobs:
       github.event.action == 'reopened' ||
       github.event.label.name == 'ready-for-agent' ||
       github.event.label.name == 'needs-human') }}
-    uses: datacrew-space/ci-workflows/.github/workflows/dispatch-ready-issues.yml@7b18236eb465c6ecc7e8f544fce191837e9b6073
+    uses: datacrew-space/ci-workflows/.github/workflows/dispatch-ready-issues.yml@dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
     # The called jobs need these scopes; without all of them GitHub refuses the run with no log.
     permissions:
       contents: read
@@ -40,7 +40,7 @@ jobs:
       actions: read
       statuses: read
     with:
-      tooling-ref: 7b18236eb465c6ecc7e8f544fce191837e9b6073
+      tooling-ref: dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
       # GitHub-hosted: a fresh machine per job. Never a persistent self-hosted runner (it holds a write token).
       runs-on: '"ubuntu-24.04"'
       uv-version: "0.13.7"
