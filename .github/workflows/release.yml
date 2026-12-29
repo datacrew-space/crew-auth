@@ -26,7 +26,7 @@ permissions: {}
 jobs:
   release:
     if: ${{ vars.CI_RUNS_ON != '' }}
-    uses: datacrew-space/ci-workflows/.github/workflows/release.yml@7b18236eb465c6ecc7e8f544fce191837e9b6073
+    uses: datacrew-space/ci-workflows/.github/workflows/release.yml@dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
     # What release-please needs: the tag and release (contents), the release PR (pull-requests) and
     # its labels (issues). A job of a called workflow cannot hold more than the caller grants.
     permissions:

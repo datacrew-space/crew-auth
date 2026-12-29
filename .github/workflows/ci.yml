@@ -54,12 +54,12 @@ jobs:
 
   python:
     needs: runner
-    uses: datacrew-space/ci-workflows/.github/workflows/python-ci.yml@7b18236eb465c6ecc7e8f544fce191837e9b6073
+    uses: datacrew-space/ci-workflows/.github/workflows/python-ci.yml@dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
     with:
       # The `runner` job's answer (a JSON string), as the shared workflow's input expects.
       runs-on: ${{ needs.runner.outputs.runs-on }}
       python-version: "3.13"
-      tooling-ref: 7b18236eb465c6ecc7e8f544fce191837e9b6073
+      tooling-ref: dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
       pytest-args: tests/ -q --tb=short
       # Local-only hooks. commit-identity checks the identity git would commit as, which a CI runner
       # does not have. docs-python-imports imports crew_auth, whose dependencies the lint job does not
