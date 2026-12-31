@@ -63,7 +63,7 @@ repos:
   # Guards from datacrew-space/ci-workflows. private-terms reads a denylist you keep outside the
   # repository and is skipped with a warning when you have none, so contributors are not blocked.
   - repo: https://github.com/datacrew-space/ci-workflows
-    rev: dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
+    rev: 4107591b63a6fbbb32567773beed0ad3e0670d25
     hooks:
       - id: private-terms
       - id: private-terms-message

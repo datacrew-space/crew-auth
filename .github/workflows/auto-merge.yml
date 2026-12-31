@@ -21,12 +21,12 @@ permissions:
 
 jobs:
   auto-merge:
-    uses: datacrew-space/ci-workflows/.github/workflows/auto-merge.yml@dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
+    uses: datacrew-space/ci-workflows/.github/workflows/auto-merge.yml@4107591b63a6fbbb32567773beed0ad3e0670d25
     permissions:
       contents: write
       pull-requests: write
     with:
-      tooling-ref: dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
+      tooling-ref: 4107591b63a6fbbb32567773beed0ad3e0670d25
       # label: automerge
       # merge-method: squash                  # squash, merge or rebase
       # runs-on: '"ubuntu-latest"'
