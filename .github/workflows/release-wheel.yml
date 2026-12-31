@@ -36,11 +36,11 @@ jobs:
     # GitHub-hosted. See ci-workflows docs/select-runner.md. In this workflow it is the only place CI_RUNS_ON is read
     # (release.yml reads it for the release-please job).
     runner:
-        uses: datacrew-space/ci-workflows/.github/workflows/select-runner.yml@dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
+        uses: datacrew-space/ci-workflows/.github/workflows/select-runner.yml@4107591b63a6fbbb32567773beed0ad3e0670d25
         permissions:
             contents: read
         with:
-            tooling-ref: dcd9af1a0bbeb1461c2d3e9c9194715296655dd9
+            tooling-ref: 4107591b63a6fbbb32567773beed0ad3e0670d25
             trusted-runs-on: ${{ vars.CI_RUNS_ON }}
             trusted-actors: '["jaewilson07","alix-at-dc"]'
 
